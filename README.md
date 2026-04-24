@@ -1,6 +1,6 @@
 # 🎗️ Breast Cancer Prediction
 
-A machine learning project to predict whether a breast tumor is **malignant or benign** using Logistic Regression and Support Vector Machine (SVM) models.
+A machine learning project to predict whether a breast tumor is **malignant or benign** using Logistic Regression and Support Vector Machine (SVM) models, with an interactive Streamlit web app.
 
 ---
 
@@ -16,7 +16,7 @@ Breast cancer is one of the most common cancers worldwide. Early and accurate di
 |---|---|
 | Language | Python 3.x |
 | ML Models | Logistic Regression, SVM (RBF Kernel) |
-| Libraries | Scikit-learn, Pandas, NumPy, Matplotlib, Seaborn |
+| Libraries | Scikit-learn, Pandas, NumPy, Matplotlib, Seaborn, Streamlit |
 | Dataset | sklearn built-in Wisconsin Breast Cancer Dataset |
 
 ---
@@ -45,9 +45,9 @@ Feature Scaling (StandardScaler)
     ↓
 Model Training (Logistic Regression + SVM)
     ↓
-Evaluation (Accuracy, Classification Report, ROC-AUC)
+Evaluation (Accuracy, Confusion Matrix, ROC-AUC)
     ↓
-Visualization (Confusion Matrix, ROC Curve, Feature Importance)
+Visualization (6 plots saved as breast_cancer_results.png)
 ```
 
 ---
@@ -62,21 +62,24 @@ Two new ratio-based features were added to improve model reliability:
 
 ## 📈 Results
 
-| Model | Accuracy |
-|---|---|
-| Logistic Regression | ~97% |
-| SVM (RBF Kernel) | ~98% |
+| Model | Accuracy | AUC |
+|---|---|---|
+| Logistic Regression | 96.49% | 0.991 |
+| SVM (RBF Kernel) | 95.61% | 0.992 |
 
 ---
 
 ## 📉 Visualizations
 
-The project generates the following plots saved as `breast_cancer_results.png`:
+The project generates `breast_cancer_results.png` with 6 plots:
 - Class Distribution
-- Confusion Matrix (LR & SVM)
+- Confusion Matrix (Logistic Regression)
+- Confusion Matrix (SVM)
 - ROC Curves Comparison
 - Model Accuracy Comparison
 - Top 10 Feature Importance Scores
+
+![Model Analysis](breast_cancer_results.png)
 
 ---
 
@@ -84,18 +87,23 @@ The project generates the following plots saved as `breast_cancer_results.png`:
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/YOUR_USERNAME/breast-cancer-prediction.git
-cd breast-cancer-prediction
+git clone https://github.com/vaishnavigattu/breast-cancer-ml-predictor.git
+cd breast-cancer-ml-predictor
 ```
 
 ### 2. Install Dependencies
 ```bash
-pip install numpy pandas matplotlib seaborn scikit-learn
+pip install numpy pandas matplotlib seaborn scikit-learn streamlit
 ```
 
-### 3. Run the Project
+### 3. Run the ML Script (generates plots)
 ```bash
 python breast_cancer_prediction.py
+```
+
+### 4. Run the Web App
+```bash
+streamlit run app.py
 ```
 
 ---
@@ -103,9 +111,10 @@ python breast_cancer_prediction.py
 ## 📁 Project Structure
 
 ```
-breast-cancer-prediction/
+breast-cancer-ml-predictor/
 │
-├── breast_cancer_prediction.py   # Main Python script
+├── breast_cancer_prediction.py   # ML model training, evaluation & visualization
+├── app.py                        # Streamlit web app
 ├── breast_cancer_results.png     # Output visualization (auto-generated)
 └── README.md                     # Project documentation
 ```

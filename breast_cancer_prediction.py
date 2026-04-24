@@ -15,14 +15,14 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.svm import SVC
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, roc_curve, auc
+from sklearn.metrics import accuracy_score, confusion_matrix, roc_curve, auc
 from sklearn.feature_selection import SelectKBest, f_classif
 import warnings
 warnings.filterwarnings('ignore')
 
 
 def add_engineered_features(df):
-    """Add engineered features to a dataframe. Works on both full df and single-row input."""
+    """Add engineered features. Works on both full df and single-row input."""
     df = df.copy()
     df['mean_radius_texture_ratio'] = df['mean radius'] / (df['mean texture'] + 1e-5)
     df['mean_area_smoothness_ratio'] = df['mean area'] / (df['mean smoothness'] + 1e-5)
@@ -31,7 +31,6 @@ def add_engineered_features(df):
 
 def train_model():
     data = load_breast_cancer()
-    # FIX: build df cleanly, add engineered features ONCE, then define X
     df = pd.DataFrame(data.data, columns=data.feature_names)
     df = add_engineered_features(df)
     df['target'] = data.target
@@ -39,7 +38,6 @@ def train_model():
     X = df.drop('target', axis=1)
     y = df['target']
 
-    # FIX: store the FULL column list BEFORE selection so predict() can reindex correctly
     all_feature_names = list(X.columns)
 
     selector = SelectKBest(score_func=f_classif, k=15)
@@ -56,21 +54,16 @@ def train_model():
     model = LogisticRegression(max_iter=1000, random_state=42)
     model.fit(X_train, y_train)
 
-    # FIX: return all_feature_names (full list) so predict() works correctly
     return model, scaler, selector, all_feature_names
 
 
 def predict(model, scaler, selector, all_feature_names, input_data):
     """
-    input_data: dict with keys = raw feature names (30 sklearn features, no engineered ones needed).
+    input_data: dict with keys = raw feature names (30 sklearn features).
     Engineered features are computed internally.
     """
     df = pd.DataFrame([input_data])
-
-    # FIX: compute engineered features the same way as training
     df = add_engineered_features(df)
-
-    # FIX: reindex to full feature list (not selected list) — selector.transform handles selection
     df = df.reindex(columns=all_feature_names, fill_value=0)
 
     X_selected = selector.transform(df.values)
@@ -83,6 +76,7 @@ def predict(model, scaler, selector, all_feature_names, input_data):
 
 
 if __name__ == "__main__":
+    # ── Load Dataset ──────────────────────────────────────────
     data = load_breast_cancer()
     df_raw = pd.DataFrame(data.data, columns=data.feature_names)
     df = add_engineered_features(df_raw)
@@ -96,6 +90,7 @@ if __name__ == "__main__":
     print(f"Benign    (1)   : {(df['target'] == 1).sum()}")
     print(f"Missing Values  : {df.isnull().sum().sum()}")
 
+    # ── Preprocessing ─────────────────────────────────────────
     X = df.drop('target', axis=1)
     y = df['target']
     all_feature_names = list(X.columns)
@@ -111,6 +106,7 @@ if __name__ == "__main__":
     X_train = scaler.fit_transform(X_train)
     X_test = scaler.transform(X_test)
 
+    # ── Model Training ────────────────────────────────────────
     lr_model = LogisticRegression(max_iter=1000, random_state=42)
     lr_model.fit(X_train, y_train)
     lr_pred = lr_model.predict(X_test)
@@ -127,15 +123,86 @@ if __name__ == "__main__":
     print(f"\n📌 Logistic Regression Accuracy : {lr_acc * 100:.2f}%")
     print(f"📌 SVM Accuracy                 : {svm_acc * 100:.2f}%")
 
-    plt.figure(figsize=(6, 4))
-    models = ['Logistic Regression', 'SVM']
-    accuracies = [lr_acc * 100, svm_acc * 100]
-    plt.bar(models, accuracies, color=['steelblue', 'tomato'])
-    plt.ylabel("Accuracy (%)")
-    plt.ylim(90, 100)
-    plt.title("Model Comparison")
+    # ── ROC Curves ────────────────────────────────────────────
+    lr_probs = lr_model.predict_proba(X_test)[:, 1]
+    svm_probs = svm_model.predict_proba(X_test)[:, 1]
+
+    lr_fpr, lr_tpr, _ = roc_curve(y_test, lr_probs)
+    svm_fpr, svm_tpr, _ = roc_curve(y_test, svm_probs)
+    lr_auc = auc(lr_fpr, lr_tpr)
+    svm_auc = auc(svm_fpr, svm_tpr)
+
+    # ── Feature Importance ───────────────────────────────────
+    scores = selector.scores_
+    feature_names_all = list(X.columns)
+    top_indices = np.argsort(scores)[::-1][:10]
+    top_features = [feature_names_all[i] for i in top_indices]
+    top_scores = [scores[i] for i in top_indices]
+
+    # ── Full Visualization (matches breast_cancer_results.png) ─
+    fig, axes = plt.subplots(2, 3, figsize=(18, 10))
+    fig.suptitle("Breast Cancer Prediction — Model Analysis", fontsize=16, fontweight='bold')
+
+    # 1. Class Distribution
+    ax = axes[0, 0]
+    counts = [212, 357]
+    bars = ax.bar(['Malignant', 'Benign'], counts, color=['#e74c3c', '#2ecc71'])
+    ax.set_title('Class Distribution')
+    ax.set_ylabel('Count')
+    for bar, count in zip(bars, counts):
+        ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 5,
+                str(count), ha='center', fontweight='bold')
+
+    # 2. Confusion Matrix - LR
+    ax = axes[0, 1]
+    cm_lr = confusion_matrix(y_test, lr_pred)
+    sns.heatmap(cm_lr, annot=True, fmt='d', cmap='Blues', ax=ax,
+                xticklabels=['Malignant', 'Benign'],
+                yticklabels=['Malignant', 'Benign'])
+    ax.set_title(f'Confusion Matrix\nLogistic Regression ({lr_acc*100:.1f}%)')
+    ax.set_ylabel('Actual')
+    ax.set_xlabel('Predicted')
+
+    # 3. Confusion Matrix - SVM
+    ax = axes[0, 2]
+    cm_svm = confusion_matrix(y_test, svm_pred)
+    sns.heatmap(cm_svm, annot=True, fmt='d', cmap='Oranges', ax=ax,
+                xticklabels=['Malignant', 'Benign'],
+                yticklabels=['Malignant', 'Benign'])
+    ax.set_title(f'Confusion Matrix\nSVM ({svm_acc*100:.1f}%)')
+    ax.set_ylabel('Actual')
+    ax.set_xlabel('Predicted')
+
+    # 4. ROC Curves
+    ax = axes[1, 0]
+    ax.plot(lr_fpr, lr_tpr, color='blue', label=f'LR (AUC = {lr_auc:.3f})')
+    ax.plot(svm_fpr, svm_tpr, color='orange', label=f'SVM (AUC = {svm_auc:.3f})')
+    ax.plot([0, 1], [0, 1], 'k--')
+    ax.set_title('ROC Curves Comparison')
+    ax.set_xlabel('False Positive Rate')
+    ax.set_ylabel('True Positive Rate')
+    ax.legend()
+
+    # 5. Model Accuracy Comparison
+    ax = axes[1, 1]
+    bars = ax.bar(['Logistic Regression', 'SVM'],
+                  [lr_acc * 100, svm_acc * 100],
+                  color=['#3498db', '#e67e22'])
+    ax.set_title('Model Accuracy Comparison')
+    ax.set_ylabel('Accuracy (%)')
+    ax.set_ylim(90, 100)
+    for bar, acc in zip(bars, [lr_acc * 100, svm_acc * 100]):
+        ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.1,
+                f'{acc:.2f}%', ha='center', fontweight='bold')
+
+    # 6. Top 10 Feature Importance
+    ax = axes[1, 2]
+    ax.barh(top_features[::-1], top_scores[::-1], color='mediumpurple')
+    ax.set_title('Top 10 Feature Importance Scores')
+    ax.set_xlabel('F-Score')
+
     plt.tight_layout()
-    plt.savefig("breast_cancer_results.png")
+    plt.savefig("breast_cancer_results.png", dpi=150, bbox_inches='tight')
     plt.show()
 
     print("\n✅ Plot saved as 'breast_cancer_results.png'")
